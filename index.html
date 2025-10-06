@@ -1,0 +1,744 @@
+import React, { useState } from 'react';
+import { Brain, Search, FileText, Lightbulb, CheckCircle, Download, AlertCircle, BookOpen, Target, Zap } from 'lucide-react';
+
+const NGSSCERExperience = () => {
+  const [currentSection, setCurrentSection] = useState('intro');
+  const [completedSections, setCompletedSections] = useState(new Set(['intro']));
+  const [studentData, setStudentData] = useState({
+    name: '',
+    selectedQuestion: null,
+    siftNotes: {},
+    claim: '',
+    evidence: [],
+    reasoning: ''
+  });
+
+  // NGSS-aligned research questions
+  const questionBank = [
+    {
+      id: 1,
+      question: "How does the angle of sunlight affect the temperature of Earth's surface?",
+      standard: "MS-ESS2-6",
+      resources: [
+        { title: "NASA: Seasons and Earth's Tilt", url: "nasa.gov/seasons", type: "Government" },
+        { title: "Science Journal: Solar Angles Study", url: "sciencejournal.edu", type: "Academic" },
+        { title: "Weather Blog Post", url: "weatherfan.com", type: "Blog" }
+      ]
+    },
+    {
+      id: 2,
+      question: "What evidence supports the theory that continents were once connected?",
+      standard: "MS-ESS2-3",
+      resources: [
+        { title: "USGS: Plate Tectonics", url: "usgs.gov/tectonics", type: "Government" },
+        { title: "University Geology Database", url: "geodata.edu", type: "Academic" },
+        { title: "Cool Earth Facts Website", url: "earthfacts.net", type: "Commercial" }
+      ]
+    },
+    {
+      id: 3,
+      question: "How do different materials affect the rate of heat transfer?",
+      standard: "MS-PS3-3",
+      resources: [
+        { title: "Physics Education Research", url: "physicsed.org", type: "Academic" },
+        { title: "Engineering Handbook", url: "engineeringlib.edu", type: "Academic" },
+        { title: "DIY Insulation Guide", url: "homeimprovement.com", type: "Commercial" }
+      ]
+    },
+    {
+      id: 4,
+      question: "What factors influence the speed of a chemical reaction?",
+      standard: "MS-PS1-5",
+      resources: [
+        { title: "Chemistry Textbook Database", url: "chemtext.edu", type: "Academic" },
+        { title: "Lab Safety Institute", url: "labsafety.org", type: "Organization" },
+        { title: "Kitchen Chemistry Blog", url: "sciencecooking.com", type: "Blog" }
+      ]
+    },
+    {
+      id: 5,
+      question: "How does genetic variation contribute to species survival?",
+      standard: "MS-LS4-4",
+      resources: [
+        { title: "National Institute of Health", url: "nih.gov/genetics", type: "Government" },
+        { title: "Evolution Research Journal", url: "evoljournal.edu", type: "Academic" },
+        { title: "Animal Facts Encyclopedia", url: "animalfacts.com", type: "Commercial" }
+      ]
+    },
+    {
+      id: 6,
+      question: "What evidence shows that energy is transferred in ecosystems?",
+      standard: "MS-LS2-3",
+      resources: [
+        { title: "Ecology Quarterly Journal", url: "ecojournal.edu", type: "Academic" },
+        { title: "EPA: Energy Flow", url: "epa.gov/ecology", type: "Government" },
+        { title: "Nature Documentary Site", url: "naturedocs.tv", type: "Media" }
+      ]
+    }
+  ];
+
+  const navigateTo = (section) => {
+    if (completedSections.has(section) || canAccessSection(section)) {
+      setCurrentSection(section);
+    }
+  };
+
+  const canAccessSection = (section) => {
+    const order = ['intro', 'question', 'sift', 'claim', 'evidence', 'reasoning', 'complete', 'submit'];
+    const currentIndex = order.indexOf(currentSection);
+    const targetIndex = order.indexOf(section);
+    return targetIndex <= currentIndex + 1;
+  };
+
+  const completeSection = (current, next) => {
+    setCompletedSections(prev => new Set([...prev, current]));
+    setCurrentSection(next);
+  };
+
+  const updateStudentData = (field, value) => {
+    setStudentData(prev => ({ ...prev, [field]: value }));
+  };
+
+  const generatePDF = () => {
+    const content = `
+SCIENTIFIC METHOD CER REPORT
+============================
+
+Student: ${studentData.name}
+Date: ${new Date().toLocaleDateString()}
+
+RESEARCH QUESTION:
+${questionBank.find(q => q.id === studentData.selectedQuestion)?.question || 'Not selected'}
+
+NGSS Standard: ${questionBank.find(q => q.id === studentData.selectedQuestion)?.standard || 'N/A'}
+
+---
+
+SIFT ANALYSIS:
+${Object.entries(studentData.siftNotes).map(([resource, note]) => `
+${resource}:
+${note}
+`).join('\n')}
+
+---
+
+CLAIM:
+${studentData.claim}
+
+EVIDENCE:
+${studentData.evidence.map((e, i) => `${i + 1}. ${e}`).join('\n')}
+
+REASONING:
+${studentData.reasoning}
+
+---
+
+COMPLETE CER STATEMENT:
+${studentData.claim} ${studentData.evidence.join(' ')} ${studentData.reasoning}
+    `.trim();
+
+    const blob = new Blob([content], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${studentData.name.replace(/\s+/g, '_')}_CER_Report.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // Navigation Sidebar Component
+  const NavSection = ({ id, icon: Icon, title, subtitle, locked }) => {
+    const isActive = currentSection === id;
+    const isCompleted = completedSections.has(id);
+    
+    return (
+      <div
+        onClick={() => navigateTo(id)}
+        className={`p-4 border-b border-slate-200 cursor-pointer transition-all ${
+          locked ? 'opacity-50 cursor-not-allowed' : 'hover:bg-slate-50'
+        } ${isActive ? 'bg-indigo-50 border-l-4 border-l-indigo-600' : ''} ${
+          isCompleted ? 'bg-green-50' : ''
+        }`}
+      >
+        <div className="flex items-center gap-3">
+          <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
+            isCompleted ? 'bg-green-600 text-white' : isActive ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-600'
+          }`}>
+            {isCompleted ? <CheckCircle className="w-5 h-5" /> : <Icon className="w-5 h-5" />}
+          </div>
+          <div className="flex-1">
+            <div className="font-semibold text-sm">{title}</div>
+            <div className="text-xs text-slate-600">{subtitle}</div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">
+      <div className="flex min-h-screen">
+        {/* Sidebar */}
+        <div className="w-80 bg-white shadow-2xl overflow-y-auto">
+          <div className="bg-gradient-to-r from-purple-600 via-pink-600 to-indigo-600 p-6 text-white">
+            <h2 className="text-xl font-bold mb-2">Your CER Journey</h2>
+            <p className="text-sm text-purple-100">Complete each step to build your scientific argument</p>
+          </div>
+          
+          <NavSection id="intro" icon={Brain} title="Start Here" subtitle="Why CER matters" locked={false} />
+          <NavSection id="question" icon={Target} title="Choose Question" subtitle="Pick your research focus" locked={!completedSections.has('intro')} />
+          <NavSection id="sift" icon={Search} title="SIFT Resources" subtitle="Evaluate your sources" locked={!completedSections.has('question')} />
+          <NavSection id="claim" icon={Lightbulb} title="Make Your Claim" subtitle="Answer the question" locked={!completedSections.has('sift')} />
+          <NavSection id="evidence" icon={FileText} title="Gather Evidence" subtitle="Support your claim" locked={!completedSections.has('claim')} />
+          <NavSection id="reasoning" icon={Zap} title="Build Reasoning" subtitle="Connect evidence to claim" locked={!completedSections.has('evidence')} />
+          <NavSection id="complete" icon={CheckCircle} title="Complete CER" subtitle="Put it all together" locked={!completedSections.has('reasoning')} />
+          <NavSection id="submit" icon={Download} title="Submit" subtitle="Generate PDF & quiz" locked={!completedSections.has('complete')} />
+        </div>
+
+        {/* Main Content */}
+        <div className="flex-1 p-8 overflow-y-auto">
+          <div className="max-w-5xl mx-auto">
+            {/* INTRO SECTION */}
+            {currentSection === 'intro' && (
+              <div className="bg-white/95 backdrop-blur rounded-2xl shadow-2xl overflow-hidden border border-purple-200">
+                <div className="bg-gradient-to-r from-purple-600 via-pink-600 to-indigo-600 p-10 text-white relative overflow-hidden">
+                  <div className="absolute inset-0 bg-black/10"></div>
+                  <div className="relative z-10">
+                    <div className="flex items-center gap-4 mb-4">
+                      <Brain className="w-16 h-16 animate-pulse" />
+                      <div>
+                        <h1 className="text-4xl font-bold">Scientific Method & CER</h1>
+                        <p className="text-sm text-purple-100">Claim • Evidence • Reasoning</p>
+                      </div>
+                    </div>
+                    <p className="text-lg text-purple-50 max-w-3xl">Learn to build powerful scientific arguments that prove your ideas with evidence and logic</p>
+                  </div>
+                </div>
+
+                <div className="p-8 space-y-6">
+                  <div className="bg-gradient-to-r from-orange-50 to-red-50 border-l-4 border-orange-500 p-6 rounded-lg">
+                    <div className="flex items-start gap-3">
+                      <AlertCircle className="w-6 h-6 text-orange-600 flex-shrink-0 mt-1" />
+                      <div>
+                        <h3 className="font-bold text-orange-900 text-lg mb-2">Why CER Matters</h3>
+                        <p className="text-orange-800 mb-2">Every scientific discovery started with someone asking a question and proving their answer. CER is how scientists convince others their ideas are correct.</p>
+                        <p className="text-orange-800 font-semibold">You'll use CER in science class, in debates, in writing, and in life whenever you need to prove a point.</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="bg-gradient-to-br from-blue-50 to-indigo-100 p-6 rounded-xl border-2 border-blue-200">
+                      <div className="flex items-center gap-3 mb-3">
+                        <Lightbulb className="w-7 h-7 text-blue-600" />
+                        <h3 className="font-bold text-lg text-blue-900">Claim</h3>
+                      </div>
+                      <p className="text-sm text-blue-800">Your answer to the research question. This is what you're trying to prove.</p>
+                    </div>
+
+                    <div className="bg-gradient-to-br from-green-50 to-emerald-100 p-6 rounded-xl border-2 border-green-200">
+                      <div className="flex items-center gap-3 mb-3">
+                        <FileText className="w-7 h-7 text-green-600" />
+                        <h3 className="font-bold text-lg text-green-900">Evidence</h3>
+                      </div>
+                      <p className="text-sm text-green-800">Scientific data, observations, or facts that support your claim. The proof.</p>
+                    </div>
+
+                    <div className="bg-gradient-to-br from-purple-50 to-pink-100 p-6 rounded-xl border-2 border-purple-200">
+                      <div className="flex items-center gap-3 mb-3">
+                        <Zap className="w-7 h-7 text-purple-600" />
+                        <h3 className="font-bold text-lg text-purple-900">Reasoning</h3>
+                      </div>
+                      <p className="text-sm text-purple-800">Explains HOW your evidence supports your claim using scientific principles.</p>
+                    </div>
+                  </div>
+
+                  <div className="bg-gradient-to-br from-indigo-50 to-blue-100 p-6 rounded-xl border-2 border-indigo-200">
+                    <h3 className="font-bold text-indigo-900 mb-3">What You'll Do:</h3>
+                    <ol className="space-y-2 text-sm text-indigo-800">
+                      <li className="flex items-start gap-2">
+                        <span className="font-bold">1.</span>
+                        <span>Choose a research question from our NGSS-aligned bank</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="font-bold">2.</span>
+                        <span>Use SIFT to evaluate which sources are trustworthy</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="font-bold">3.</span>
+                        <span>Build your complete CER statement step by step</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="font-bold">4.</span>
+                        <span>Generate a PDF and complete the knowledge check</span>
+                      </li>
+                    </ol>
+                  </div>
+
+                  <button
+                    onClick={() => completeSection('intro', 'question')}
+                    className="w-full bg-gradient-to-r from-purple-600 via-pink-600 to-indigo-600 hover:from-purple-700 hover:via-pink-700 hover:to-indigo-700 text-white font-bold text-lg py-4 px-8 rounded-xl shadow-2xl transition-all hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-3"
+                  >
+                    Let's Begin
+                    <CheckCircle className="w-6 h-6" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* QUESTION SELECTION */}
+            {currentSection === 'question' && (
+              <div className="bg-white/95 backdrop-blur rounded-2xl shadow-2xl overflow-hidden border border-purple-200">
+                <div className="bg-gradient-to-r from-purple-600 via-pink-600 to-indigo-600 p-8 text-white">
+                  <h1 className="text-3xl font-bold mb-2">Choose Your Research Question</h1>
+                  <p className="text-purple-100">Select one question to investigate using the CER framework</p>
+                </div>
+
+                <div className="p-8 space-y-4">
+                  <div className="bg-blue-50 border-l-4 border-blue-500 p-4 rounded">
+                    <p className="text-blue-900 text-sm"><strong>Tip:</strong> Pick a question that interests you! You'll be working with it through the entire process.</p>
+                  </div>
+
+                  {questionBank.map(q => (
+                    <div
+                      key={q.id}
+                      onClick={() => updateStudentData('selectedQuestion', q.id)}
+                      className={`p-6 rounded-xl border-2 cursor-pointer transition-all ${
+                        studentData.selectedQuestion === q.id
+                          ? 'border-purple-600 bg-purple-50 shadow-lg'
+                          : 'border-slate-200 hover:border-purple-300 hover:shadow-md'
+                      }`}
+                    >
+                      <div className="flex items-start gap-4">
+                        <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold ${
+                          studentData.selectedQuestion === q.id ? 'bg-purple-600 text-white' : 'bg-slate-200 text-slate-600'
+                        }`}>
+                          {q.id}
+                        </div>
+                        <div className="flex-1">
+                          <h3 className="font-bold text-lg text-slate-900 mb-2">{q.question}</h3>
+                          <div className="flex items-center gap-2 text-sm">
+                            <span className="bg-indigo-100 text-indigo-800 px-3 py-1 rounded-full font-medium">
+                              NGSS: {q.standard}
+                            </span>
+                            <span className="text-slate-600">{q.resources.length} resources to evaluate</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+
+                  <button
+                    onClick={() => completeSection('question', 'sift')}
+                    disabled={!studentData.selectedQuestion}
+                    className="w-full bg-gradient-to-r from-purple-600 via-pink-600 to-indigo-600 hover:from-purple-700 hover:via-pink-700 hover:to-indigo-700 text-white font-bold text-lg py-4 px-8 rounded-xl shadow-2xl transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-3"
+                  >
+                    Continue to SIFT
+                    <Search className="w-6 h-6" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* SIFT SECTION */}
+            {currentSection === 'sift' && (
+              <div className="bg-white/95 backdrop-blur rounded-2xl shadow-2xl overflow-hidden border border-purple-200">
+                <div className="bg-gradient-to-r from-purple-600 via-pink-600 to-indigo-600 p-8 text-white">
+                  <h1 className="text-3xl font-bold mb-2">SIFT Through Your Resources</h1>
+                  <p className="text-purple-100">Evaluate each source before using it as evidence</p>
+                </div>
+
+                <div className="p-8 space-y-6">
+                  <div className="bg-gradient-to-r from-orange-50 to-yellow-50 border-l-4 border-orange-500 p-6 rounded-lg">
+                    <h3 className="font-bold text-orange-900 text-lg mb-3">What is SIFT?</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                      <div>
+                        <strong className="text-orange-900">S - Stop:</strong>
+                        <span className="text-orange-800"> Don't use it yet</span>
+                      </div>
+                      <div>
+                        <strong className="text-orange-900">I - Investigate:</strong>
+                        <span className="text-orange-800"> Who made this?</span>
+                      </div>
+                      <div>
+                        <strong className="text-orange-900">F - Find better:</strong>
+                        <span className="text-orange-800"> Is there something more reliable?</span>
+                      </div>
+                      <div>
+                        <strong className="text-orange-900">T - Trace claims:</strong>
+                        <span className="text-orange-800"> Where did the info come from?</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <h3 className="font-bold text-xl">Evaluate These Resources:</h3>
+
+                  {questionBank.find(q => q.id === studentData.selectedQuestion)?.resources.map((resource, idx) => (
+                    <div key={idx} className="bg-slate-50 p-6 rounded-xl border-2 border-slate-200">
+                      <div className="flex items-start justify-between mb-4">
+                        <div>
+                          <h4 className="font-bold text-lg">{resource.title}</h4>
+                          <p className="text-sm text-slate-600">{resource.url}</p>
+                          <span className="inline-block mt-2 bg-purple-100 text-purple-800 px-3 py-1 rounded-full text-xs font-medium">
+                            {resource.type}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="space-y-3">
+                        <label className="block">
+                          <span className="text-sm font-semibold text-slate-700">Is this source reliable for scientific evidence?</span>
+                          <textarea
+                            className="w-full mt-2 p-3 border-2 border-slate-300 rounded-lg focus:border-purple-500 focus:outline-none"
+                            placeholder="Consider: Who wrote it? Is it peer-reviewed? Does it cite sources? Is it recent?"
+                            rows="3"
+                            value={studentData.siftNotes[resource.title] || ''}
+                            onChange={(e) => updateStudentData('siftNotes', {
+                              ...studentData.siftNotes,
+                              [resource.title]: e.target.value
+                            })}
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  ))}
+
+                  <button
+                    onClick={() => completeSection('sift', 'claim')}
+                    disabled={Object.keys(studentData.siftNotes).length < 3}
+                    className="w-full bg-gradient-to-r from-purple-600 via-pink-600 to-indigo-600 hover:from-purple-700 hover:via-pink-700 hover:to-indigo-700 text-white font-bold text-lg py-4 px-8 rounded-xl shadow-2xl transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-3"
+                  >
+                    Continue to Claim
+                    <Lightbulb className="w-6 h-6" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* CLAIM SECTION */}
+            {currentSection === 'claim' && (
+              <div className="bg-white/95 backdrop-blur rounded-2xl shadow-2xl overflow-hidden border border-purple-200">
+                <div className="bg-gradient-to-r from-purple-600 via-pink-600 to-indigo-600 p-8 text-white">
+                  <h1 className="text-3xl font-bold mb-2">Make Your Claim</h1>
+                  <p className="text-purple-100">Answer the research question with a clear statement</p>
+                </div>
+
+                <div className="p-8 space-y-6">
+                  <div className="bg-blue-50 p-6 rounded-xl border-2 border-blue-200">
+                    <h3 className="font-bold text-blue-900 mb-2">Your Research Question:</h3>
+                    <p className="text-lg text-blue-800">
+                      {questionBank.find(q => q.id === studentData.selectedQuestion)?.question}
+                    </p>
+                  </div>
+
+                  <div className="bg-gradient-to-br from-yellow-50 to-orange-50 p-6 rounded-xl border-2 border-yellow-200">
+                    <h3 className="font-bold text-orange-900 mb-3">What Makes a Strong Claim?</h3>
+                    <ul className="space-y-2 text-sm text-orange-800">
+                      <li className="flex items-start gap-2">
+                        <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                        <span>Directly answers the research question</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                        <span>Is specific and clear (not vague)</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                        <span>Can be supported with scientific evidence</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                        <span>Uses appropriate scientific vocabulary</span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="bg-white p-6 rounded-xl border-2 border-purple-200">
+                    <label className="block">
+                      <span className="text-lg font-bold text-slate-900 mb-3 block">Write Your Claim:</span>
+                      <textarea
+                        className="w-full p-4 border-2 border-slate-300 rounded-lg focus:border-purple-500 focus:outline-none text-lg"
+                        placeholder="Example: The angle of sunlight directly affects surface temperature because more direct rays (90°) deliver more concentrated energy per unit area than angled rays (30°)."
+                        rows="4"
+                        value={studentData.claim}
+                        onChange={(e) => updateStudentData('claim', e.target.value)}
+                      />
+                    </label>
+                  </div>
+
+                  <button
+                    onClick={() => completeSection('claim', 'evidence')}
+                    disabled={studentData.claim.length < 20}
+                    className="w-full bg-gradient-to-r from-purple-600 via-pink-600 to-indigo-600 hover:from-purple-700 hover:via-pink-700 hover:to-indigo-700 text-white font-bold text-lg py-4 px-8 rounded-xl shadow-2xl transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-3"
+                  >
+                    Continue to Evidence
+                    <FileText className="w-6 h-6" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* EVIDENCE SECTION */}
+            {currentSection === 'evidence' && (
+              <div className="bg-white/95 backdrop-blur rounded-2xl shadow-2xl overflow-hidden border border-purple-200">
+                <div className="bg-gradient-to-r from-purple-600 via-pink-600 to-indigo-600 p-8 text-white">
+                  <h1 className="text-3xl font-bold mb-2">Gather Your Evidence</h1>
+                  <p className="text-purple-100">Collect scientific data that supports your claim</p>
+                </div>
+
+                <div className="p-8 space-y-6">
+                  <div className="bg-blue-50 p-6 rounded-xl border-2 border-blue-200">
+                    <h3 className="font-bold text-blue-900 mb-2">Your Claim:</h3>
+                    <p className="text-blue-800">{studentData.claim}</p>
+                  </div>
+
+                  <div className="bg-gradient-to-br from-green-50 to-emerald-50 p-6 rounded-xl border-2 border-green-200">
+                    <h3 className="font-bold text-green-900 mb-3">Strong Evidence Includes:</h3>
+                    <ul className="space-y-2 text-sm text-green-800">
+                      <li className="flex items-start gap-2">
+                        <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                        <span>Specific data (numbers, measurements, observations)</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                        <span>Comes from reliable sources you evaluated with SIFT</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                        <span>Directly relates to your claim</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                        <span>Multiple pieces strengthen your argument</span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  {[0, 1, 2].map(idx => (
+                    <div key={idx} className="bg-white p-6 rounded-xl border-2 border-slate-200">
+                      <label className="block">
+                        <span className="text-md font-bold text-slate-900 mb-2 block">
+                          Evidence #{idx + 1} {idx === 0 && <span className="text-red-600">*</span>}
+                        </span>
+                        <textarea
+                          className="w-full p-4 border-2 border-slate-300 rounded-lg focus:border-purple-500 focus:outline-none"
+                          placeholder={idx === 0 ? "Example: According to NASA's study, surfaces hit by 90° sunlight measured 15°C warmer than surfaces hit at 30° angles." : "Add additional evidence (optional)"}
+                          rows="3"
+                          value={studentData.evidence[idx] || ''}
+                          onChange={(e) => {
+                            const newEvidence = [...studentData.evidence];
+                            newEvidence[idx] = e.target.value;
+                            updateStudentData('evidence', newEvidence);
+                          }}
+                        />
+                      </label>
+                    </div>
+                  ))}
+
+                  <button
+                    onClick={() => completeSection('evidence', 'reasoning')}
+                    disabled={!studentData.evidence[0] || studentData.evidence[0].length < 15}
+                    className="w-full bg-gradient-to-r from-purple-600 via-pink-600 to-indigo-600 hover:from-purple-700 hover:via-pink-700 hover:to-indigo-700 text-white font-bold text-lg py-4 px-8 rounded-xl shadow-2xl transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-3"
+                  >
+                    Continue to Reasoning
+                    <Zap className="w-6 h-6" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* REASONING SECTION */}
+            {currentSection === 'reasoning' && (
+              <div className="bg-white/95 backdrop-blur rounded-2xl shadow-2xl overflow-hidden border border-purple-200">
+                <div className="bg-gradient-to-r from-purple-600 via-pink-600 to-indigo-600 p-8 text-white">
+                  <h1 className="text-3xl font-bold mb-2">Build Your Reasoning</h1>
+                  <p className="text-purple-100">Explain HOW your evidence supports your claim</p>
+                </div>
+
+                <div className="p-8 space-y-6">
+                  <div className="bg-blue-50 p-6 rounded-xl border-2 border-blue-200">
+                    <h3 className="font-bold text-blue-900 mb-2">Your Claim:</h3>
+                    <p className="text-blue-800 mb-4">{studentData.claim}</p>
+                    <h3 className="font-bold text-blue-900 mb-2">Your Evidence:</h3>
+                    {studentData.evidence.filter(e => e).map((ev, idx) => (
+                      <p key={idx} className="text-blue-800 mb-2">• {ev}</p>
+                    ))}
+                  </div>
+
+                  <div className="bg-gradient-to-br from-purple-50 to-pink-50 p-6 rounded-xl border-2 border-purple-200">
+                    <h3 className="font-bold text-purple-900 mb-3">Reasoning Connects the Dots:</h3>
+                    <ul className="space-y-2 text-sm text-purple-800">
+                      <li className="flex items-start gap-2">
+                        <Zap className="w-5 h-5 text-purple-600 flex-shrink-0 mt-0.5" />
+                        <span>Uses scientific principles or laws to explain WHY</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <Zap className="w-5 h-5 text-purple-600 flex-shrink-0 mt-0.5" />
+                        <span>Shows the logical connection between evidence and claim</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <Zap className="w-5 h-5 text-purple-600 flex-shrink-0 mt-0.5" />
+                        <span>Includes scientific vocabulary from the unit</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <Zap className="w-5 h-5 text-purple-600 flex-shrink-0 mt-0.5" />
+                        <span>Answers "So what?" and "Why does this evidence matter?"</span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="bg-white p-6 rounded-xl border-2 border-purple-200">
+                    <label className="block">
+                      <span className="text-lg font-bold text-slate-900 mb-3 block">Write Your Reasoning:</span>
+                      <textarea
+                        className="w-full p-4 border-2 border-slate-300 rounded-lg focus:border-purple-500 focus:outline-none text-lg"
+                        placeholder="Example: This happens because of the law of energy concentration. When sunlight hits at 90°, the same amount of energy is concentrated over a smaller area, creating higher temperatures. At 30°, the energy spreads over a larger area, resulting in lower temperatures. This demonstrates that angle directly controls temperature through energy distribution."
+                        rows="6"
+                        value={studentData.reasoning}
+                        onChange={(e) => updateStudentData('reasoning', e.target.value)}
+                      />
+                    </label>
+                  </div>
+
+                  <button
+                    onClick={() => completeSection('reasoning', 'complete')}
+                    disabled={studentData.reasoning.length < 30}
+                    className="w-full bg-gradient-to-r from-purple-600 via-pink-600 to-indigo-600 hover:from-purple-700 hover:via-pink-700 hover:to-indigo-700 text-white font-bold text-lg py-4 px-8 rounded-xl shadow-2xl transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-3"
+                  >
+                    Complete Your CER
+                    <CheckCircle className="w-6 h-6" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* COMPLETE SECTION */}
+            {currentSection === 'complete' && (
+              <div className="bg-white/95 backdrop-blur rounded-2xl shadow-2xl overflow-hidden border border-purple-200">
+                <div className="bg-gradient-to-r from-purple-600 via-pink-600 to-indigo-600 p-8 text-white">
+                  <h1 className="text-3xl font-bold mb-2">Your Complete CER Statement</h1>
+                  <p className="text-purple-100">Review and refine your scientific argument</p>
+                </div>
+
+                <div className="p-8 space-y-6">
+                  <div className="bg-gradient-to-br from-green-50 to-emerald-100 p-6 rounded-xl border-2 border-green-200">
+                    <div className="flex items-start gap-3 mb-4">
+                      <CheckCircle className="w-8 h-8 text-green-600 flex-shrink-0" />
+                      <div>
+                        <h3 className="font-bold text-green-900 text-xl mb-2">Congratulations!</h3>
+                        <p className="text-green-800">You've built a complete scientific argument. Review it below before submitting.</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div className="bg-blue-50 p-6 rounded-xl border-l-4 border-blue-600">
+                      <div className="flex items-center gap-3 mb-2">
+                        <Lightbulb className="w-6 h-6 text-blue-600" />
+                        <h3 className="font-bold text-blue-900 text-lg">CLAIM</h3>
+                      </div>
+                      <p className="text-blue-800">{studentData.claim}</p>
+                    </div>
+
+                    <div className="bg-green-50 p-6 rounded-xl border-l-4 border-green-600">
+                      <div className="flex items-center gap-3 mb-2">
+                        <FileText className="w-6 h-6 text-green-600" />
+                        <h3 className="font-bold text-green-900 text-lg">EVIDENCE</h3>
+                      </div>
+                      {studentData.evidence.filter(e => e).map((ev, idx) => (
+                        <p key={idx} className="text-green-800 mb-2">• {ev}</p>
+                      ))}
+                    </div>
+
+                    <div className="bg-purple-50 p-6 rounded-xl border-l-4 border-purple-600">
+                      <div className="flex items-center gap-3 mb-2">
+                        <Zap className="w-6 h-6 text-purple-600" />
+                        <h3 className="font-bold text-purple-900 text-lg">REASONING</h3>
+                      </div>
+                      <p className="text-purple-800">{studentData.reasoning}</p>
+                    </div>
+                  </div>
+
+                  <div className="bg-white p-6 rounded-xl border-2 border-slate-200">
+                    <h3 className="font-bold text-slate-900 mb-3">Enter Your Name for the Report:</h3>
+                    <input
+                      type="text"
+                      className="w-full p-3 border-2 border-slate-300 rounded-lg focus:border-purple-500 focus:outline-none"
+                      placeholder="First and Last Name"
+                      value={studentData.name}
+                      onChange={(e) => updateStudentData('name', e.target.value)}
+                    />
+                  </div>
+
+                  <button
+                    onClick={() => completeSection('complete', 'submit')}
+                    disabled={studentData.name.length < 3}
+                    className="w-full bg-gradient-to-r from-purple-600 via-pink-600 to-indigo-600 hover:from-purple-700 hover:via-pink-700 hover:to-indigo-700 text-white font-bold text-lg py-4 px-8 rounded-xl shadow-2xl transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-3"
+                  >
+                    Ready to Submit
+                    <Download className="w-6 h-6" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* SUBMIT SECTION */}
+            {currentSection === 'submit' && (
+              <div className="bg-white/95 backdrop-blur rounded-2xl shadow-2xl overflow-hidden border border-purple-200">
+                <div className="bg-gradient-to-r from-purple-600 via-pink-600 to-indigo-600 p-8 text-white">
+                  <h1 className="text-3xl font-bold mb-2">Submit Your Work</h1>
+                  <p className="text-purple-100">Download your CER report and complete the knowledge check</p>
+                </div>
+
+                <div className="p-8 space-y-6">
+                  <div className="bg-gradient-to-r from-green-50 to-emerald-50 border-l-4 border-green-500 p-6 rounded-lg">
+                    <div className="flex items-start gap-3">
+                      <CheckCircle className="w-6 h-6 text-green-600 flex-shrink-0 mt-1" />
+                      <div>
+                        <h3 className="font-bold text-green-900 text-lg mb-2">You're Almost Done!</h3>
+                        <p className="text-green-800 mb-2">Follow these final steps to complete the assignment:</p>
+                        <ol className="space-y-2 text-sm text-green-800 ml-4">
+                          <li>1. Download your CER report (PDF)</li>
+                          <li>2. Upload it to the designated folder</li>
+                          <li>3. Complete the knowledge check quiz</li>
+                        </ol>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={generatePDF}
+                    className="w-full bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white font-bold text-lg py-4 px-8 rounded-xl shadow-2xl transition-all hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-3"
+                  >
+                    <Download className="w-6 h-6" />
+                    Download CER Report
+                  </button>
+
+                  <div className="bg-blue-50 p-6 rounded-xl border-2 border-blue-200">
+                    <h3 className="font-bold text-blue-900 mb-3">After downloading your report:</h3>
+                    <a
+                      href="https://forms.google.com/your-form-link"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-lg py-4 px-8 rounded-xl shadow-xl transition-all hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-3"
+                    >
+                      <BookOpen className="w-6 h-6" />
+                      Take Knowledge Check Quiz
+                    </a>
+                  </div>
+
+                  <div className="bg-purple-50 p-6 rounded-xl border-2 border-purple-200">
+                    <h3 className="font-bold text-purple-900 mb-2">What's Next?</h3>
+                    <p className="text-purple-800 text-sm">After completing the quiz, your teacher will review both your CER report and quiz responses. You'll receive feedback on your scientific argumentation skills!</p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default NGSSCERExperience;
